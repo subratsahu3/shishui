@@ -69,12 +69,22 @@ class ShishuiAgent:
         final_text = ""
 
         for _ in range(self.max_steps):
-            response = client.chat.completions.create(
-                model=settings.openai_model,
-                messages=messages,  # type: ignore[arg-type]
-                tools=TOOL_SCHEMAS,  # type: ignore[arg-type]
-                tool_choice="auto",
-            )
+            try:
+                response = client.chat.completions.create(
+                    model=settings.openai_model,
+                    messages=messages,  # type: ignore[arg-type]
+                    tools=TOOL_SCHEMAS,  # type: ignore[arg-type]
+                    tool_choice="auto",
+                )
+            except Exception as exc:
+                return {
+                    "reply": (
+                        f"**Shishui encountered an OpenAI API error:** `{type(exc).__name__}: {exc}`\n\n"
+                        "Check that your `OPENAI_API_KEY` and `OPENAI_MODEL` in `.env` are valid and have available quota."
+                    ),
+                    "charts": charts,
+                    "tool_calls": used_tools,
+                }
             msg = response.choices[0].message
 
             if msg.tool_calls:

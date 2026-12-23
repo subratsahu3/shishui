@@ -75,3 +75,28 @@ def test_tool_run_python_analysis() -> None:
     })
     parsed = json.loads(raw)
     assert parsed["result"] == 24440.0
+
+
+def test_chart_count_fallback_and_validation(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "reports_dir", tmp_path)
+    df = pd.DataFrame({"region": ["North", "North", "South"], "revenue": [100, 150, 200]})
+    bar = generate_chart(df, "bar", x="region")
+    pie = generate_chart(df, "pie", x="region")
+    assert (tmp_path / bar["png_file"]).exists()
+    assert (tmp_path / pie["png_file"]).exists()
+    with pytest.raises(ValueError):
+        generate_chart(df, "scatter", x="region")
+
+
+def test_api_smoke_endpoints() -> None:
+    from fastapi.testclient import TestClient
+    from shishui.web import app
+
+    with TestClient(app) as client:
+        assert client.get("/").status_code == 200
+        assert client.get("/api/status").status_code == 200
+        assert client.get("/api/datasets").status_code == 200
+        assert client.get("/api/datasets/sample_sales/profile").status_code == 200
+        assert client.get("/api/datasets/nope/profile").status_code == 404
+        assert client.post("/api/chat", json={"message": "hello"}).status_code == 200
+

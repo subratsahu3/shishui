@@ -35,10 +35,16 @@ def generate_chart(
         raise ValueError(f"Column '{color}' not found. Available: {list(df.columns)}")
 
     plot_df = df.copy()
-    if chart_type in {"bar", "line", "pie"} and y and pd.api.types.is_numeric_dtype(plot_df[y]):
+    if chart_type in {"bar", "pie"} and not y:
+        plot_df = plot_df[x].astype(str).value_counts().reset_index()
+        plot_df.columns = [x, "count"]
+        y = "count"
+    elif chart_type in {"bar", "line", "pie"} and y and pd.api.types.is_numeric_dtype(plot_df[y]):
         group_cols = [x] + ([color] if color else [])
         agg_fn = agg if agg in {"sum", "mean", "count", "max", "min"} else "sum"
         plot_df = plot_df.groupby(group_cols, as_index=False)[y].agg(agg_fn)
+    elif chart_type in {"line", "scatter"} and not y:
+        raise ValueError(f"Column 'y' is required for '{chart_type}' charts.")
 
     label = title or f"{chart_type.title()} Chart: {y or x} by {x}"
 
