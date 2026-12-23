@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Shishui — Autonomous Agentic AI Data Analyst</title>
-  <meta name="description" content="Shishui is an autonomous agentic AI data analyst powered by OpenAI tool calling across CSV, Excel, Parquet, SQL, Google Sheets, and REST APIs." />
+  <title>Shishui — Live Autonomous AI Data Analyst</title>
+  <meta name="description" content="Live browser-based Shishui AI Data Analyst. Upload CSV/JSON, fetch APIs/Google Sheets, generate Plotly charts, chat with Shishui, schedule jobs, and export reports." />
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <style>
     :root {
       --bg: #070b14;
@@ -15,223 +16,919 @@
       --text: #e2e8f0;
       --muted: #94a3b8;
       --accent: #6366f1;
-      --accent2: #22d3ee;
+      --accent-hover: #4f46e5;
+      --cyan: #22d3ee;
       --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(circle at top right, #1e1b4b 0%, var(--bg) 45%);
-      color: var(--text); line-height: 1.6;
+      background: var(--bg); color: var(--text); display: flex; min-height: 100vh;
     }
-    header {
-      max-width: 1120px; margin: 0 auto; padding: 22px 24px;
-      display: flex; align-items: center; justify-content: space-between;
+    aside {
+      width: 255px; background: var(--panel); border-right: 1px solid var(--border);
+      padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
-    .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent2); box-shadow: 0 0 14px var(--accent2); }
-    nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 14px; font-weight: 500; }
-    nav a:hover { color: #fff; }
-    .hero {
-      max-width: 1120px; margin: 0 auto; padding: 56px 24px 36px; text-align: center;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; padding: 4px 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+    .sub { font-size: 11px; color: var(--muted); padding: 0 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+    nav button {
+      width: 100%; text-align: left; background: transparent; border: none; color: var(--muted);
+      padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: 0.15s;
     }
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px;
-      border-radius: 999px; background: rgba(99,102,241,.16); border: 1px solid rgba(99,102,241,.4);
-      color: #c7d2fe; font-size: 12px; font-weight: 600; margin-bottom: 18px;
+    nav button:hover, nav button.active { background: var(--card); color: #fff; }
+    .status-box {
+      margin-top: auto; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; font-size: 12px; color: var(--muted); line-height: 1.5;
     }
-    h1 {
-      font-size: clamp(34px, 5vw, 56px); line-height: 1.08; margin: 0 auto 18px; max-width: 820px;
-      letter-spacing: -0.03em;
-    }
-    h1 span { background: linear-gradient(90deg, #818cf8, #22d3ee); -webkit-background-clip: text; color: transparent; }
-    .hero p { color: var(--muted); font-size: 18px; max-width: 680px; margin: 0 auto 28px; }
-    .cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-    .btn {
-      display: inline-block; padding: 12px 22px; border-radius: 10px; font-weight: 600; font-size: 14px;
-      text-decoration: none; transition: 0.15s;
-    }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover { background: #4f46e5; }
-    .btn-ghost { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
-    .btn-ghost:hover { border-color: var(--accent2); }
-    section { max-width: 1120px; margin: 0 auto; padding: 36px 24px; }
-    h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
-    .sub { color: var(--muted); margin: 0 0 24px; font-size: 15px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .status-links { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+    .status-links a { color: var(--cyan); text-decoration: none; font-size: 11px; }
+    main { flex: 1; padding: 22px 26px; overflow-y: auto; max-width: 1220px; min-width: 0; }
+    h2 { margin: 0 0 4px; font-size: 22px; }
+    .lead { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
     .card {
-      background: rgba(15,23,42,.88); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; margin-bottom: 14px;
     }
-    .card h3 { margin: 0 0 8px; font-size: 16px; color: #fff; }
-    .card p { margin: 0; font-size: 14px; color: var(--muted); }
-    .demo-wrap {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+    .card h3 { margin: 0 0 10px; font-size: 15px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi .label { font-size: 11px; color: var(--muted); }
+    .kpi .val { font-size: 21px; font-weight: 700; color: #fff; margin-top: 2px; }
+    input, select, textarea {
+      width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 9px 11px; border-radius: 8px; font-size: 13px; margin-bottom: 9px;
     }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    .tab-btn {
-      background: var(--card); border: 1px solid var(--border); color: var(--text);
-      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+    button.btn {
+      background: var(--accent); color: #fff; border: none; padding: 8px 14px; border-radius: 8px;
+      cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.15s;
     }
-    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    pre {
-      background: #050811; border: 1px solid var(--border); border-radius: 12px;
-      padding: 18px; overflow-x: auto; font-size: 13px; color: #cbd5e1; margin: 0;
+    button.btn:hover { background: var(--accent-hover); }
+    button.btn-sec { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+    button.btn-sec:hover { border-color: var(--cyan); }
+    button.btn-del { background: transparent; border: 1px solid var(--danger); color: var(--danger); padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row-nowrap { display: flex; gap: 8px; align-items: center; }
+    #chatLog {
+      height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px;
     }
-    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
-    .kpi .label { font-size: 12px; color: var(--muted); }
-    .kpi .val { font-size: 24px; font-weight: 700; color: #fff; margin-top: 2px; }
-    footer {
-      max-width: 1120px; margin: 28px auto 0; padding: 26px 24px 48px;
-      border-top: 1px solid var(--border); color: var(--muted); font-size: 13px;
-      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    .msg { padding: 11px 14px; border-radius: 10px; max-width: 88%; white-space: pre-wrap; line-height: 1.5; font-size: 13.5px; }
+    .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+    .msg.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--border); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip {
+      background: var(--card); border: 1px solid var(--border); color: #cbd5e1;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; cursor: pointer;
     }
-    footer a { color: var(--accent2); text-decoration: none; }
+    .chip:hover { border-color: var(--cyan); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--card); border: 1px solid var(--border); }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .chart-box { min-height: 360px; margin-top: 8px; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #1e293b; border: 1px solid var(--cyan);
+      color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; display: none; z-index: 99;
+      box-shadow: 0 10px 25px rgba(0,0,0,.45);
+    }
+    @media (max-width: 760px) {
+      body { flex-direction: column; }
+      aside { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      nav { display: flex; flex-wrap: wrap; gap: 4px; }
+      nav button { width: auto; }
+    }
   </style>
 </head>
 <body>
-  <header>
+  <aside>
     <div class="brand"><span class="dot"></span> Shishui</div>
+    <div class="sub">Live AI Data Analyst &bull; v0.2.0</div>
     <nav>
-      <a href="#features">Features</a>
-      <a href="#demo">Live Demo</a>
-      <a href="#quickstart">Quick Start</a>
-      <a href="https://github.com/subratsahu3/shishui/releases" target="_blank">Releases</a>
-      <a href="https://github.com/subratsahu3/shishui" target="_blank">GitHub</a>
+      <button class="active" onclick="openTab('chat', this)">💬 Live Chat</button>
+      <button onclick="openTab('data', this)">🗄️ Data Sources</button>
+      <button onclick="openTab('charts', this)">📊 Live Charts</button>
+      <button onclick="openTab('jobs', this)">⏰ Autonomous Jobs</button>
+      <button onclick="openTab('reports', this)">📄 Reports</button>
+      <button onclick="openTab('settings', this)">⚙️ AI Settings</button>
     </nav>
-  </header>
+    <div class="status-box" id="statusBox">Initializing Shishui...</div>
+  </aside>
 
   <main>
-    <div class="hero">
-      <div class="pill">v0.1.0 &bull; OpenAI Tool-Calling Data Agent</div>
-      <h1>Your Autonomous <span>Agentic AI</span> for Data Analysis</h1>
-      <p>
-        <strong>Shishui</strong> works on your behalf across CSV, Excel, Parquet, SQL databases, Google Sheets, and REST APIs — profiling datasets, generating live charts, scheduling recurring jobs, and delivering reports automatically.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/subratsahu3/shishui/releases/latest" target="_blank">Download v0.1.0 Release</a>
-        <a class="btn btn-ghost" href="https://github.com/subratsahu3/shishui" target="_blank">View Source on GitHub</a>
-        <a class="btn btn-ghost" href="#demo">Explore Interactive Demo</a>
+    <!-- CHAT -->
+    <section id="tab-chat" class="tab active">
+      <h2>Shishui Live Assistant</h2>
+      <p class="lead">Works immediately right here in your browser — analyze loaded datasets, generate live charts, create reports, or connect your OpenAI API key in <strong>AI Settings</strong> for full GPT-4o-mini reasoning.</p>
+      <div class="kpis" id="chatKpis"></div>
+      <div class="card">
+        <div class="chips">
+          <button class="chip" onclick="quickAsk('Give me a full summary of the active dataset')">Summarize dataset</button>
+          <button class="chip" onclick="quickAsk('Show revenue by region as a bar chart')">Revenue by region chart</button>
+          <button class="chip" onclick="quickAsk('Find top performers and anomalies')">Top performers &amp; anomalies</button>
+          <button class="chip" onclick="quickAsk('Profile columns and missing values')">Profile schema</button>
+          <button class="chip" onclick="quickAsk('Save an executive report')">Generate report</button>
+        </div>
+        <div id="chatLog"></div>
+        <div class="row-nowrap">
+          <input id="chatInput" placeholder="Ask Shishui anything about your data..." style="margin:0" onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="btn" onclick="sendChat()">Send</button>
+          <button class="btn btn-sec" onclick="clearChat()">Clear</button>
+        </div>
       </div>
-    </div>
+      <div id="chatCharts"></div>
+    </section>
 
-    <section id="features">
-      <h2>What Shishui Does</h2>
-      <p class="sub">Built with safety guards, dual Web + CLI interfaces, and persistent autonomous scheduling.</p>
+    <!-- DATA SOURCES -->
+    <section id="tab-data" class="tab">
+      <h2>Data Sources</h2>
+      <p class="lead">All file parsing runs privately in your browser — nothing is uploaded to any third-party server.</p>
       <div class="grid">
         <div class="card">
-          <h3>Multi-Source Ingestion</h3>
-          <p>Load CSV, Excel, Parquet, JSON, SQLite/PostgreSQL/MySQL, public Google Sheets, and REST APIs into a unified registry.</p>
+          <h3>Upload CSV / JSON</h3>
+          <input type="file" id="fileInput" accept=".csv,.json" />
+          <button class="btn" onclick="uploadLocalFile()">Load into Shishui</button>
         </div>
         <div class="card">
-          <h3>OpenAI Function Calling</h3>
-          <p>Autonomous multi-step loop that inspects schemas, runs pandas/numpy code, verifies every metric, and answers concisely.</p>
+          <h3>Fetch REST API / CSV URL</h3>
+          <input id="apiUrl" placeholder="https://api.example.com/data.json" />
+          <input id="apiName" placeholder="Dataset name" value="api_data" />
+          <button class="btn" onclick="fetchApiSource()">Fetch URL</button>
         </div>
         <div class="card">
-          <h3>Live Charts &amp; Exports</h3>
-          <p>Interactive Plotly charts inside the web dashboard plus static PNG exports saved automatically to <code>reports/</code>.</p>
+          <h3>Public Google Sheet</h3>
+          <input id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." />
+          <input id="sheetName" placeholder="Dataset name" value="google_sheet" />
+          <button class="btn" onclick="loadGoogleSheet()">Load Sheet</button>
         </div>
-        <div class="card">
-          <h3>Autonomous Scheduler</h3>
-          <p>SQLite-backed APScheduler runs recurring cron or interval analysis prompts and delivers Markdown/HTML reports via Email or Webhook.</p>
-        </div>
-        <div class="card">
-          <h3>Dual Interface</h3>
-          <p>Use the dark-mode FastAPI web dashboard for visual work or the Rich CLI assistant (<code>--ask</code> / interactive REPL) in your terminal.</p>
-        </div>
-        <div class="card">
-          <h3>Built-in Security Guards</h3>
-          <p>Read-only SQL enforcement, path-traversal blocking inside <code>data/</code> and <code>reports/</code>, and SSRF protection for external APIs.</p>
-        </div>
+      </div>
+      <div class="card">
+        <h3>Loaded Datasets</h3>
+        <div id="datasetsTable" class="table-wrap"></div>
+      </div>
+      <div class="card" id="profileCard" style="display:none">
+        <h3 id="profileTitle">Dataset Profile</h3>
+        <div id="profileContent" class="table-wrap"></div>
       </div>
     </section>
 
-    <section id="demo">
-      <h2>Interactive Sample Report Preview</h2>
-      <p class="sub">Static browser preview powered by <code>data/sample_sales.csv</code> (Q1 2026). Full OpenAI reasoning, SQL execution, and scheduling run locally via Shishui.</p>
-      <div class="demo-wrap">
-        <div class="kpis">
-          <div class="kpi"><div class="label">Total Revenue</div><div class="val">$24,440</div></div>
-          <div class="kpi"><div class="label">Total Profit</div><div class="val">$14,115</div></div>
-          <div class="kpi"><div class="label">Profit Margin</div><div class="val">57.8%</div></div>
-          <div class="kpi"><div class="label">Records Analyzed</div><div class="val">12 rows</div></div>
+    <!-- CHARTS -->
+    <section id="tab-charts" class="tab">
+      <h2>Live Interactive Charts</h2>
+      <p class="lead">Build Plotly charts from any loaded dataset and download high-res PNG snapshots directly.</p>
+      <div class="card">
+        <div class="grid">
+          <div><label style="font-size:11px;color:var(--muted)">Dataset</label><select id="chartDs" onchange="populateChartCols()"></select></div>
+          <div>
+            <label style="font-size:11px;color:var(--muted)">Chart Type</label>
+            <select id="chartType">
+              <option value="bar">Bar</option>
+              <option value="line">Line</option>
+              <option value="scatter">Scatter</option>
+              <option value="histogram">Histogram</option>
+              <option value="pie">Pie</option>
+            </select>
+          </div>
+          <div><label style="font-size:11px;color:var(--muted)">X / Category</label><select id="chartX"></select></div>
+          <div><label style="font-size:11px;color:var(--muted)">Y / Value</label><select id="chartY"></select></div>
+          <div>
+            <label style="font-size:11px;color:var(--muted)">Aggregation</label>
+            <select id="chartAgg">
+              <option value="sum">Sum</option>
+              <option value="mean">Mean (Average)</option>
+              <option value="count">Count</option>
+              <option value="max">Max</option>
+              <option value="min">Min</option>
+            </select>
+          </div>
         </div>
-        <div class="tabs">
-          <button class="tab-btn active" onclick="renderView('region', this)">Revenue by Region</button>
-          <button class="tab-btn" onclick="renderView('product', this)">Revenue by Product</button>
-          <button class="tab-btn" onclick="renderView('monthly', this)">Monthly Profit Trend</button>
+        <div class="row-nowrap">
+          <input id="chartTitle" placeholder="Chart title (optional)" style="margin:0" />
+          <button class="btn" onclick="buildChart()">Generate Chart</button>
+          <button class="btn btn-sec" onclick="downloadActiveChart()">Download PNG</button>
         </div>
-        <div id="demoChart" style="height:360px"></div>
+        <div id="chartOutput" class="chart-box"></div>
       </div>
     </section>
 
-    <section id="quickstart">
-      <h2>Quick Start</h2>
-      <p class="sub">Clone the repo, add your <code>OPENAI_API_KEY</code>, and launch the dashboard or CLI in under a minute.</p>
-      <pre><code>git clone https://github.com/subratsahu3/shishui.git
+    <!-- JOBS -->
+    <section id="tab-jobs" class="tab">
+      <h2>Autonomous Scheduled Jobs</h2>
+      <p class="lead">Jobs run automatically on a live browser timer while this tab is open, saving generated reports to the <strong>Reports</strong> tab.</p>
+      <div class="card">
+        <div class="grid">
+          <input id="jobName" placeholder="Job name (e.g. Live Sales Check)" />
+          <select id="jobDataset"></select>
+          <select id="jobInterval">
+            <option value="1">Every 1 minute</option>
+            <option value="5" selected>Every 5 minutes</option>
+            <option value="15">Every 15 minutes</option>
+            <option value="60">Every 60 minutes</option>
+          </select>
+        </div>
+        <input id="jobPrompt" placeholder="Analysis task (e.g. Summarize revenue, profit, and top region)" value="Summarize revenue, profit, and top region" />
+        <button class="btn" onclick="createJob()">Schedule Autonomous Job</button>
+      </div>
+      <div class="card">
+        <h3>Active Jobs</h3>
+        <div id="jobsTable" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="tab-reports" class="tab">
+      <h2>Generated Reports</h2>
+      <p class="lead">Markdown &amp; HTML reports created by Shishui chat or autonomous scheduled jobs (saved in your browser).</p>
+      <div class="card">
+        <div class="row">
+          <button class="btn" onclick="generateExecutiveReport()">Generate New Report for Active Dataset</button>
+          <button class="btn btn-sec" onclick="clearAllReports()">Clear All</button>
+        </div>
+      </div>
+      <div id="reportsList"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tab">
+      <h2>AI Engine Settings</h2>
+      <p class="lead">By default, Shishui uses its built-in live browser analyst (free, zero setup). Optionally add your own OpenAI API key to unlock GPT-4o-mini reasoning directly from your browser.</p>
+      <div class="card" style="max-width:640px">
+        <h3>Optional OpenAI API Connection</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0">Your key is stored <strong>only</strong> in this browser's <code>localStorage</code> and sent only to <code>api.openai.com</code>.</p>
+        <input id="apiKeyInput" type="password" placeholder="sk-... (optional)" />
+        <select id="modelSelect">
+          <option value="gpt-4o-mini">gpt-4o-mini (Fast &amp; Affordable)</option>
+          <option value="gpt-4o">gpt-4o (Most Capable)</option>
+          <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+        </select>
+        <div class="row">
+          <button class="btn" onclick="saveSettings()">Save Settings</button>
+          <button class="btn btn-del" onclick="forgetKey()">Remove API Key</button>
+        </div>
+      </div>
+      <div class="card" style="max-width:640px">
+        <h3>Full Python Backend (SQL / SMTP / CLI)</h3>
+        <p style="font-size:13px;color:var(--muted)">Need PostgreSQL/MySQL/SQLite connectors, Excel/Parquet, or 24/7 server-side cron + SMTP email delivery? Run Shishui locally from the GitHub repo:</p>
+        <pre style="background:#050811;border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;font-size:12px;color:#cbd5e1"><code>git clone https://github.com/subratsahu3/shishui.git
 cd shishui
-python -m venv .venv
-# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-
-# Launch Web Dashboard (http://127.0.0.1:8000)
-python -m shishui.cli --web
-
-# Or run the interactive CLI
-python -m shishui.cli</code></pre>
+python -m shishui.cli --web</code></pre>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <div><strong>Shishui</strong> &mdash; Built by <a href="https://github.com/subratsahu3" target="_blank">subratsahu3</a></div>
-    <div><a href="https://github.com/subratsahu3/shishui/actions" target="_blank">CI Status</a> &bull; <a href="https://github.com/subratsahu3/shishui/releases" target="_blank">Releases</a></div>
-  </footer>
+  <div class="toast" id="toast"></div>
 
   <script>
-    const rows = [
-      {month:"2026-01", region:"North", product:"Pro Plan", rev:1440, profit:840},
-      {month:"2026-01", region:"South", product:"Starter Plan", rev:1200, profit:750},
-      {month:"2026-01", region:"East", product:"Enterprise", rev:2000, profit:1100},
-      {month:"2026-01", region:"West", product:"Pro Plan", rev:1800, profit:1050},
-      {month:"2026-02", region:"North", product:"Enterprise", rev:3000, profit:1650},
-      {month:"2026-02", region:"South", product:"Pro Plan", rev:2160, profit:1260},
-      {month:"2026-02", region:"East", product:"Starter Plan", rev:1680, profit:1050},
-      {month:"2026-02", region:"West", product:"Enterprise", rev:2500, profit:1375},
-      {month:"2026-03", region:"North", product:"Starter Plan", rev:1400, profit:875},
-      {month:"2026-03", region:"South", product:"Enterprise", rev:3500, profit:1925},
-      {month:"2026-03", region:"East", product:"Pro Plan", rev:2640, profit:1540},
-      {month:"2026-03", region:"West", product:"Starter Plan", rev:1120, profit:700}
+    const SAMPLE_SALES = [
+      {date:"2026-01-05", region:"North", product:"Pro Plan", units:12, unit_price:120, revenue:1440, cost:600, profit:840},
+      {date:"2026-01-08", region:"South", product:"Starter Plan", units:30, unit_price:40, revenue:1200, cost:450, profit:750},
+      {date:"2026-01-12", region:"East", product:"Enterprise", units:4, unit_price:500, revenue:2000, cost:900, profit:1100},
+      {date:"2026-01-18", region:"West", product:"Pro Plan", units:15, unit_price:120, revenue:1800, cost:750, profit:1050},
+      {date:"2026-02-03", region:"North", product:"Enterprise", units:6, unit_price:500, revenue:3000, cost:1350, profit:1650},
+      {date:"2026-02-09", region:"South", product:"Pro Plan", units:18, unit_price:120, revenue:2160, cost:900, profit:1260},
+      {date:"2026-02-14", region:"East", product:"Starter Plan", units:42, unit_price:40, revenue:1680, cost:630, profit:1050},
+      {date:"2026-02-22", region:"West", product:"Enterprise", units:5, unit_price:500, revenue:2500, cost:1125, profit:1375},
+      {date:"2026-03-02", region:"North", product:"Starter Plan", units:35, unit_price:40, revenue:1400, cost:525, profit:875},
+      {date:"2026-03-11", region:"South", product:"Enterprise", units:7, unit_price:500, revenue:3500, cost:1575, profit:1925},
+      {date:"2026-03-16", region:"East", product:"Pro Plan", units:22, unit_price:120, revenue:2640, cost:1100, profit:1540},
+      {date:"2026-03-25", region:"West", product:"Starter Plan", units:28, unit_price:40, revenue:1120, cost:420, profit:700}
     ];
 
-    function sumBy(key, field) {
-      return rows.reduce((acc, r) => { acc[r[key]] = (acc[r[key]] || 0) + r[field]; return acc; }, {});
+    const state = {
+      datasets: {
+        sample_sales: { name: "sample_sales", source: "built-in:sample_sales.csv", rows: SAMPLE_SALES }
+      },
+      activeDs: "sample_sales",
+      reports: JSON.parse(localStorage.getItem("shishui_reports") || "[]"),
+      jobs: JSON.parse(localStorage.getItem("shishui_jobs") || "[]"),
+      apiKey: localStorage.getItem("shishui_openai_key") || "",
+      model: localStorage.getItem("shishui_openai_model") || "gpt-4o-mini",
+      history: []
+    };
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.style.display = "none", 3200);
     }
 
-    function renderView(mode, btn) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
-      const layout = {
-        paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-        font: {color: "#e2e8f0"}, margin: {t: 40, l: 55, r: 20, b: 45},
-        xaxis: {gridcolor: "#1e293b"}, yaxis: {gridcolor: "#1e293b"}
-      };
-      if (mode === "region") {
-        const g = sumBy("region", "rev");
-        layout.title = "Revenue by Region (USD)";
-        Plotly.newPlot("demoChart", [{x: Object.keys(g), y: Object.values(g), type: "bar", marker: {color: "#6366f1"}}], layout, {responsive: true});
-      } else if (mode === "product") {
-        const g = sumBy("product", "rev");
-        layout.title = "Revenue by Product (USD)";
-        Plotly.newPlot("demoChart", [{x: Object.keys(g), y: Object.values(g), type: "bar", marker: {color: "#22d3ee"}}], layout, {responsive: true});
-      } else {
-        const g = sumBy("month", "profit");
-        layout.title = "Monthly Profit Trend (USD)";
-        Plotly.newPlot("demoChart", [{x: Object.keys(g), y: Object.values(g), type: "scatter", mode: "lines+markers", line: {color: "#10b981", width: 3}}], layout, {responsive: true});
+    function openTab(name, btn) {
+      document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll("nav button").forEach(el => el.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      if (btn) btn.classList.add("active");
+      if (name === "data") renderDatasets();
+      if (name === "charts") { refreshSelectors(); buildChart(); }
+      if (name === "jobs") { refreshSelectors(); renderJobs(); }
+      if (name === "reports") renderReports();
+      if (name === "settings") {
+        document.getElementById("apiKeyInput").value = state.apiKey;
+        document.getElementById("modelSelect").value = state.model;
       }
     }
-    renderView("region");
+
+    function getCols(rows) {
+      return rows && rows.length ? Object.keys(rows[0]) : [];
+    }
+
+    function isNumericCol(rows, col) {
+      let seen = 0, num = 0;
+      for (const r of rows.slice(0, 50)) {
+        const v = r[col];
+        if (v === null || v === undefined || v === "") continue;
+        seen++;
+        if (typeof v === "number" && Number.isFinite(v)) num++;
+        else if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) num++;
+      }
+      return seen > 0 && num / seen >= 0.8;
+    }
+
+    function toNum(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function profileDataset(name) {
+      const ds = state.datasets[name];
+      if (!ds) return null;
+      const rows = ds.rows;
+      const cols = getCols(rows);
+      const missing = {};
+      const numeric = {};
+      for (const col of cols) {
+        let miss = 0;
+        const vals = [];
+        for (const r of rows) {
+          const v = r[col];
+          if (v === null || v === undefined || v === "") miss++;
+          else vals.push(v);
+        }
+        if (miss > 0) missing[col] = miss;
+        if (isNumericCol(rows, col)) {
+          const nums = vals.map(toNum).filter(n => !Number.isNaN(n)).sort((a,b) => a-b);
+          if (nums.length) {
+            const sum = nums.reduce((a,b) => a+b, 0);
+            numeric[col] = {
+              count: nums.length,
+              sum: +sum.toFixed(2),
+              mean: +(sum / nums.length).toFixed(2),
+              min: nums[0],
+              max: nums[nums.length - 1]
+            };
+          }
+        }
+      }
+      const seenSet = new Set();
+      let dupes = 0;
+      for (const r of rows) {
+        const k = JSON.stringify(r);
+        if (seenSet.has(k)) dupes++;
+        else seenSet.add(k);
+      }
+      return { name, source: ds.source, rowCount: rows.length, colCount: cols.length, cols, missing, dupes, numeric };
+    }
+
+    function updateStatus() {
+      const mode = state.apiKey ? `<span class="ok">OpenAI Live (${state.model})</span>` : `<span class="ok">Built-in Live Analyst</span>`;
+      document.getElementById("statusBox").innerHTML =
+        `<div><strong>Shishui</strong> &bull; ${mode}</div>` +
+        `<div>Active: <strong>${state.activeDs}</strong></div>` +
+        `<div>Datasets: ${Object.keys(state.datasets).length} | Jobs: ${state.jobs.length} | Reports: ${state.reports.length}</div>` +
+        `<div class="status-links"><a href="https://github.com/subratsahu3/shishui" target="_blank">GitHub</a><a href="https://github.com/subratsahu3/shishui/releases" target="_blank">Releases</a></div>`;
+      renderChatKpis();
+    }
+
+    function renderChatKpis() {
+      const p = profileDataset(state.activeDs);
+      if (!p) return;
+      const rev = p.numeric.revenue ? `$${p.numeric.revenue.sum.toLocaleString()}` : p.rowCount.toLocaleString();
+      const revLabel = p.numeric.revenue ? "Total Revenue" : "Total Rows";
+      const prof = p.numeric.profit ? `$${p.numeric.profit.sum.toLocaleString()}` : `${p.colCount} cols`;
+      const profLabel = p.numeric.profit ? "Total Profit" : "Columns";
+      const margin = (p.numeric.revenue && p.numeric.profit && p.numeric.revenue.sum > 0)
+        ? `${((p.numeric.profit.sum / p.numeric.revenue.sum) * 100).toFixed(1)}%`
+        : `${p.dupes} dupes`;
+      const marginLabel = (p.numeric.revenue && p.numeric.profit) ? "Profit Margin" : "Duplicates";
+      document.getElementById("chatKpis").innerHTML = `
+        <div class="kpi"><div class="label">Active Dataset</div><div class="val" style="font-size:17px">${p.name}</div></div>
+        <div class="kpi"><div class="label">${revLabel}</div><div class="val">${rev}</div></div>
+        <div class="kpi"><div class="label">${profLabel}</div><div class="val">${prof}</div></div>
+        <div class="kpi"><div class="label">${marginLabel}</div><div class="val">${margin}</div></div>`;
+    }
+
+    function aggregate(rows, xCol, yCol, agg) {
+      const groups = {};
+      for (const r of rows) {
+        const key = String(r[xCol] ?? "(blank)");
+        if (!groups[key]) groups[key] = [];
+        if (yCol) {
+          const n = toNum(r[yCol]);
+          if (!Number.isNaN(n)) groups[key].push(n);
+        } else {
+          groups[key].push(1);
+        }
+      }
+      const x = Object.keys(groups);
+      const y = x.map(k => {
+        const arr = groups[k];
+        if (!arr.length) return 0;
+        if (!yCol || agg === "count") return arr.length;
+        if (agg === "sum") return +arr.reduce((a,b) => a+b, 0).toFixed(2);
+        if (agg === "mean") return +(arr.reduce((a,b) => a+b, 0) / arr.length).toFixed(2);
+        if (agg === "max") return Math.max(...arr);
+        if (agg === "min") return Math.min(...arr);
+        return arr.reduce((a,b) => a+b, 0);
+      });
+      return { x, y };
+    }
+
+    function renderPlotlyChart(targetId, dsName, chartType, xCol, yCol, agg, title) {
+      const ds = state.datasets[dsName];
+      if (!ds || !ds.rows.length) return;
+      const rows = ds.rows;
+      const layout = {
+        title: title || `${chartType.toUpperCase()}: ${yCol || "Count"} by ${xCol}`,
+        paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#e2e8f0" }, margin: { t: 44, l: 55, r: 22, b: 50 },
+        xaxis: { gridcolor: "#1e293b" }, yaxis: { gridcolor: "#1e293b" }
+      };
+      let traces = [];
+      if (chartType === "histogram") {
+        traces = [{ x: rows.map(r => r[xCol]), type: "histogram", marker: { color: "#10b981" } }];
+      } else if (chartType === "scatter") {
+        if (!yCol) return toast("Scatter chart requires a Y column.");
+        traces = [{ x: rows.map(r => r[xCol]), y: rows.map(r => r[yCol]), mode: "markers", type: "scatter", marker: { color: "#a855f7", size: 9 } }];
+      } else if (chartType === "pie") {
+        const g = aggregate(rows, xCol, yCol, agg);
+        traces = [{ labels: g.x, values: g.y, type: "pie" }];
+      } else if (chartType === "line") {
+        const g = aggregate(rows, xCol, yCol, agg);
+        traces = [{ x: g.x, y: g.y, type: "scatter", mode: "lines+markers", line: { color: "#22d3ee", width: 3 } }];
+      } else {
+        const g = aggregate(rows, xCol, yCol, agg);
+        traces = [{ x: g.x, y: g.y, type: "bar", marker: { color: "#6366f1" } }];
+      }
+      Plotly.newPlot(targetId, traces, layout, { responsive: true });
+    }
+
+    function refreshSelectors() {
+      const names = Object.keys(state.datasets);
+      const opts = names.map(n => `<option value="${n}" ${n===state.activeDs?"selected":""}>${n}</option>`).join("");
+      document.getElementById("chartDs").innerHTML = opts;
+      document.getElementById("jobDataset").innerHTML = opts;
+      populateChartCols();
+    }
+
+    function populateChartCols() {
+      const name = document.getElementById("chartDs").value || state.activeDs;
+      const ds = state.datasets[name];
+      if (!ds) return;
+      const cols = getCols(ds.rows);
+      const opts = cols.map(c => `<option value="${c}">${c}</option>`).join("");
+      document.getElementById("chartX").innerHTML = opts;
+      document.getElementById("chartY").innerHTML = `<option value="">(None / Count)</option>` + opts;
+      if (cols.includes("region")) document.getElementById("chartX").value = "region";
+      if (cols.includes("revenue")) document.getElementById("chartY").value = "revenue";
+    }
+
+    function buildChart() {
+      const dsName = document.getElementById("chartDs").value || state.activeDs;
+      renderPlotlyChart(
+        "chartOutput",
+        dsName,
+        document.getElementById("chartType").value,
+        document.getElementById("chartX").value,
+        document.getElementById("chartY").value || null,
+        document.getElementById("chartAgg").value,
+        document.getElementById("chartTitle").value
+      );
+    }
+
+    function downloadActiveChart() {
+      Plotly.downloadImage("chartOutput", { format: "png", filename: `shishui_${state.activeDs}_chart` });
+    }
+
+    function addMsg(text, who) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = "msg " + who;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function buildMarkdownSummary(name) {
+      const p = profileDataset(name);
+      const ds = state.datasets[name];
+      if (!p) return "No dataset loaded.";
+      const lines = [
+        `# Shishui Analysis Report: ${name}`,
+        `Source: ${p.source} | Rows: ${p.rowCount} | Columns: ${p.colCount} | Duplicates: ${p.dupes}`,
+        "",
+        "## Numeric Summary"
+      ];
+      const numKeys = Object.keys(p.numeric);
+      if (numKeys.length) {
+        for (const k of numKeys) {
+          const s = p.numeric[k];
+          lines.push(`- **${k}**: sum=${s.sum}, mean=${s.mean}, min=${s.min}, max=${s.max}`);
+        }
+      } else {
+        lines.push("- No numeric columns detected.");
+      }
+      const missKeys = Object.keys(p.missing);
+      lines.push("", "## Data Quality");
+      lines.push(missKeys.length ? `- Missing values: ${missKeys.map(k => `${k} (${p.missing[k]})`).join(", ")}` : "- No missing values detected.");
+      const catCol = p.cols.find(c => !p.numeric[c] && !c.toLowerCase().includes("date"));
+      const valCol = p.numeric.revenue ? "revenue" : numKeys[0];
+      if (catCol && valCol) {
+        const g = aggregate(ds.rows, catCol, valCol, "sum");
+        let topIdx = 0;
+        for (let i = 1; i < g.y.length; i++) if (g.y[i] > g.y[topIdx]) topIdx = i;
+        lines.push("", `## Top Performer (${valCol} by ${catCol})`);
+        lines.push(`- **${g.x[topIdx]}** leads with **${g.y[topIdx].toLocaleString()}**`);
+      }
+      return lines.join("\n");
+    }
+
+    function saveReportObject(title, body) {
+      const rep = {
+        id: "r_" + Date.now(),
+        title,
+        body,
+        createdAt: new Date().toLocaleString()
+      };
+      state.reports.unshift(rep);
+      localStorage.setItem("shishui_reports", JSON.stringify(state.reports.slice(0, 30)));
+      updateStatus();
+      return rep;
+    }
+
+    function localAnalystReply(query) {
+      const q = query.toLowerCase();
+      const name = state.activeDs;
+      const ds = state.datasets[name];
+      const p = profileDataset(name);
+      if (!p) return "No dataset is loaded yet. Go to Data Sources to upload a CSV or JSON file.";
+
+      const numKeys = Object.keys(p.numeric);
+      const valCol = p.numeric.revenue ? "revenue" : (p.numeric.profit ? "profit" : numKeys[0]);
+      const catCol = p.cols.find(c => c.toLowerCase().includes("region")) || p.cols.find(c => !p.numeric[c] && !c.toLowerCase().includes("date")) || p.cols[0];
+
+      if (q.includes("chart") || q.includes("plot") || q.includes("visual") || q.includes("bar") || q.includes("pie") || q.includes("line")) {
+        const chartType = q.includes("pie") ? "pie" : (q.includes("line") || q.includes("trend") ? "line" : "bar");
+        const boxId = "chat-chart-" + Date.now();
+        const card = document.createElement("div");
+        card.className = "card chart-box";
+        card.id = boxId;
+        document.getElementById("chatCharts").prepend(card);
+        const xTarget = (q.includes("product") && p.cols.includes("product")) ? "product" : (q.includes("month") || q.includes("date")) && p.cols.includes("date") ? "date" : catCol;
+        const yTarget = (q.includes("profit") && p.cols.includes("profit")) ? "profit" : valCol;
+        renderPlotlyChart(boxId, name, chartType, xTarget, yTarget, "sum", `${yTarget || "Count"} by ${xTarget} (${name})`);
+        return `Created an interactive **${chartType}** chart of **${yTarget || "count"}** by **${xTarget}** from \`${name}\` right below this chat.`;
+      }
+
+      if (q.includes("report") || q.includes("save") || q.includes("export")) {
+        const body = buildMarkdownSummary(name);
+        saveReportObject(`Analysis Report — ${name}`, body);
+        toast("Report saved to Reports tab!");
+        return `I generated and saved a new report for \`${name}\` in the **Reports** tab:\n\n${body}`;
+      }
+
+      if (q.includes("profile") || q.includes("schema") || q.includes("column") || q.includes("missing")) {
+        return `Dataset \`${name}\` (${p.rowCount} rows × ${p.colCount} columns)\n` +
+          `Columns: ${p.cols.join(", ")}\n` +
+          `Duplicates: ${p.dupes}\n` +
+          `Missing values: ${Object.keys(p.missing).length ? JSON.stringify(p.missing) : "None"}\n\n` +
+          `Numeric columns:\n` + numKeys.map(k => `• ${k}: sum=${p.numeric[k].sum}, mean=${p.numeric[k].mean}, min=${p.numeric[k].min}, max=${p.numeric[k].max}`).join("\n");
+      }
+
+      if (q.includes("top") || q.includes("best") || q.includes("anomal") || q.includes("outlier")) {
+        let out = `Key leaders & outliers for \`${name}\`:\n`;
+        if (catCol && valCol) {
+          const g = aggregate(ds.rows, catCol, valCol, "sum");
+          const ranked = g.x.map((k, i) => ({ k, v: g.y[i] })).sort((a, b) => b.v - a.v);
+          out += `\nRanking by total ${valCol} (${catCol}):\n` + ranked.map((r, i) => `${i+1}. ${r.k}: ${r.v.toLocaleString()}`).join("\n");
+        }
+        if (valCol && p.numeric[valCol]) {
+          const s = p.numeric[valCol];
+          out += `\n\nSpread on ${valCol}: min=${s.min}, mean=${s.mean}, max=${s.max}.`;
+        }
+        return out;
+      }
+
+      return buildMarkdownSummary(name);
+    }
+
+    async function askOpenAI(query) {
+      const p = profileDataset(state.activeDs);
+      const sample = state.datasets[state.activeDs]?.rows.slice(0, 15) || [];
+      const system = `You are Shishui, a sharp, concise autonomous AI data analyst working on behalf of the user.
+Active dataset profile: ${JSON.stringify(p)}
+First 15 rows: ${JSON.stringify(sample)}
+Always use verified numbers from the profile/rows provided. Never invent statistics.`;
+      const messages = [{ role: "system", content: system }, ...state.history.slice(-8), { role: "user", content: query }];
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.apiKey}` },
+        body: JSON.stringify({ model: state.model, messages })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const reply = data.choices[0].message.content;
+      state.history.push({ role: "user", content: query }, { role: "assistant", content: reply });
+      return reply;
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("chatInput");
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = "";
+      addMsg(msg, "user");
+      if (state.apiKey) {
+        try {
+          const reply = await askOpenAI(msg);
+          addMsg(reply, "bot");
+          return;
+        } catch (err) {
+          addMsg(`OpenAI API error (${err.message}). Falling back to built-in live analyst:\n\n` + localAnalystReply(msg), "bot");
+          return;
+        }
+      }
+      addMsg(localAnalystReply(msg), "bot");
+    }
+
+    function quickAsk(text) {
+      document.getElementById("chatInput").value = text;
+      sendChat();
+    }
+
+    function clearChat() {
+      state.history = [];
+      document.getElementById("chatLog").innerHTML = "";
+      document.getElementById("chatCharts").innerHTML = "";
+      addMsg("Hello! I'm Shishui, running live in your browser. Ask me to summarize, chart, profile, or export a report for your active dataset.", "bot");
+    }
+
+    function registerDataset(name, source, rows) {
+      const clean = name.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "dataset";
+      state.datasets[clean] = { name: clean, source, rows };
+      state.activeDs = clean;
+      renderDatasets();
+      refreshSelectors();
+      updateStatus();
+      toast(`Loaded "${clean}" (${rows.length} rows)`);
+    }
+
+    function uploadLocalFile() {
+      const file = document.getElementById("fileInput").files[0];
+      if (!file) return toast("Select a CSV or JSON file first.");
+      const base = file.name.replace(/\.(csv|json)$/i, "");
+      if (file.name.toLowerCase().endsWith(".json")) {
+        file.text().then(txt => {
+          const parsed = JSON.parse(txt);
+          const rows = Array.isArray(parsed) ? parsed : [parsed];
+          registerDataset(base, `file:${file.name}`, rows);
+        }).catch(e => toast("JSON error: " + e.message));
+      } else {
+        Papa.parse(file, {
+          header: true, dynamicTyping: true, skipEmptyLines: true,
+          complete: res => registerDataset(base, `file:${file.name}`, res.data),
+          error: err => toast("CSV error: " + err.message)
+        });
+      }
+    }
+
+    async function fetchUrlToDataset(url, name, sourceLabel) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ct = (res.headers.get("content-type") || "").toLowerCase();
+        const text = await res.text();
+        if (ct.includes("csv") || url.toLowerCase().includes("format=csv") || url.toLowerCase().endsWith(".csv")) {
+          const parsed = Papa.parse(text, { header: true, dynamicTyping: true, skipEmptyLines: true });
+          registerDataset(name, sourceLabel, parsed.data);
+        } else {
+          const json = JSON.parse(text);
+          const rows = Array.isArray(json) ? json : [json];
+          registerDataset(name, sourceLabel, rows);
+        }
+      } catch (err) {
+        toast("Fetch failed (check URL or CORS): " + err.message);
+      }
+    }
+
+    function fetchApiSource() {
+      const url = document.getElementById("apiUrl").value.trim();
+      if (!url) return toast("Enter a REST API or CSV URL.");
+      fetchUrlToDataset(url, document.getElementById("apiName").value || "api_data", "api:" + url);
+    }
+
+    function loadGoogleSheet() {
+      const raw = document.getElementById("sheetUrl").value.trim();
+      const match = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (!match) return toast("Invalid Google Sheets URL.");
+      const exportUrl = `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=csv&gid=0`;
+      fetchUrlToDataset(exportUrl, document.getElementById("sheetName").value || "google_sheet", "sheet:" + match[1]);
+    }
+
+    function renderDatasets() {
+      const rows = Object.values(state.datasets);
+      document.getElementById("datasetsTable").innerHTML =
+        `<table><tr><th>Name</th><th>Rows</th><th>Cols</th><th>Source</th><th>Actions</th></tr>` +
+        rows.map(d => `<tr>
+          <td><strong>${d.name}</strong> ${d.name===state.activeDs?'<span class="badge ok">Active</span>':''}</td>
+          <td>${d.rows.length}</td><td>${getCols(d.rows).length}</td>
+          <td><span class="badge">${d.source}</span></td>
+          <td class="row">
+            <button class="btn btn-sec" style="padding:4px 9px" onclick="setActiveDs('${d.name}')">Use</button>
+            <button class="btn btn-sec" style="padding:4px 9px" onclick="showProfile('${d.name}')">Profile</button>
+            ${d.name!=="sample_sales"?`<button class="btn-del" onclick="removeDs('${d.name}')">Remove</button>`:''}
+          </td></tr>`).join("") + `</table>`;
+    }
+
+    function setActiveDs(name) {
+      state.activeDs = name;
+      renderDatasets();
+      refreshSelectors();
+      updateStatus();
+      toast(`Active dataset set to "${name}"`);
+    }
+
+    function removeDs(name) {
+      delete state.datasets[name];
+      if (state.activeDs === name) state.activeDs = Object.keys(state.datasets)[0];
+      renderDatasets();
+      refreshSelectors();
+      updateStatus();
+    }
+
+    function showProfile(name) {
+      const p = profileDataset(name);
+      document.getElementById("profileCard").style.display = "block";
+      document.getElementById("profileTitle").textContent = `Profile: ${name}`;
+      const numRows = Object.entries(p.numeric).map(([k, s]) =>
+        `<tr><td><strong>${k}</strong></td><td>${s.count}</td><td>${s.sum}</td><td>${s.mean}</td><td>${s.min}</td><td>${s.max}</td></tr>`
+      ).join("");
+      document.getElementById("profileContent").innerHTML =
+        `<p style="font-size:12.5px;color:var(--muted)">Rows: ${p.rowCount} | Columns: ${p.colCount} | Duplicates: ${p.dupes} | Missing: ${Object.keys(p.missing).length ? JSON.stringify(p.missing) : "None"}</p>` +
+        `<table><tr><th>Numeric Column</th><th>Count</th><th>Sum</th><th>Mean</th><th>Min</th><th>Max</th></tr>${numRows || '<tr><td colspan="6">No numeric columns</td></tr>'}</table>`;
+    }
+
+    function saveJobs() {
+      localStorage.setItem("shishui_jobs", JSON.stringify(state.jobs));
+    }
+
+    function createJob() {
+      const name = document.getElementById("jobName").value.trim() || "Scheduled Analysis";
+      const dataset = document.getElementById("jobDataset").value || state.activeDs;
+      const intervalMin = Number(document.getElementById("jobInterval").value);
+      const prompt = document.getElementById("jobPrompt").value.trim() || "Summarize dataset";
+      state.jobs.unshift({
+        id: "j_" + Date.now(), name, dataset, intervalMin, prompt, lastRun: "Never", lastStatus: "Scheduled"
+      });
+      saveJobs();
+      renderJobs();
+      updateStatus();
+      toast(`Scheduled "${name}" every ${intervalMin} min.`);
+    }
+
+    function runJobNow(id) {
+      const job = state.jobs.find(j => j.id === id);
+      if (!job) return;
+      const body = buildMarkdownSummary(job.dataset);
+      saveReportObject(`[Job] ${job.name}`, body);
+      job.lastRun = new Date().toLocaleTimeString();
+      job.lastStatus = "Success";
+      saveJobs();
+      renderJobs();
+      toast(`Job "${job.name}" completed — report saved!`);
+    }
+
+    function deleteJob(id) {
+      state.jobs = state.jobs.filter(j => j.id !== id);
+      saveJobs();
+      renderJobs();
+      updateStatus();
+    }
+
+    function renderJobs() {
+      const el = document.getElementById("jobsTable");
+      if (!state.jobs.length) {
+        el.innerHTML = `<p style="color:var(--muted);font-size:13px">No scheduled jobs yet. Create one above to run automatically.</p>`;
+        return;
+      }
+      el.innerHTML = `<table><tr><th>Name</th><th>Dataset</th><th>Interval</th><th>Last Run</th><th>Status</th><th>Actions</th></tr>` +
+        state.jobs.map(j => `<tr>
+          <td><strong>${j.name}</strong></td><td>${j.dataset}</td><td>${j.intervalMin}m</td>
+          <td>${j.lastRun}</td><td><span class="badge ok">${j.lastStatus}</span></td>
+          <td class="row">
+            <button class="btn btn-sec" style="padding:4px 9px" onclick="runJobNow('${j.id}')">Run Now</button>
+            <button class="btn-del" onclick="deleteJob('${j.id}')">Delete</button>
+          </td></tr>`).join("") + `</table>`;
+    }
+
+    function generateExecutiveReport() {
+      const body = buildMarkdownSummary(state.activeDs);
+      saveReportObject(`Executive Report — ${state.activeDs}`, body);
+      renderReports();
+      toast("Executive report created!");
+    }
+
+    function downloadText(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function downloadReportMd(id) {
+      const r = state.reports.find(x => x.id === id);
+      if (r) downloadText(`${r.title.replace(/[^A-Za-z0-9_-]+/g, "_")}.md`, r.body, "text/markdown");
+    }
+
+    function downloadReportHtml(id) {
+      const r = state.reports.find(x => x.id === id);
+      if (!r) return;
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>${r.title}</title><style>body{font-family:system-ui;background:#0f172a;color:#e2e8f0;max-width:860px;margin:40px auto;padding:24px}pre{white-space:pre-wrap;background:#1e293b;padding:20px;border-radius:10px}</style></head><body><h1>${r.title}</h1><p>${r.createdAt}</p><pre>${r.body.replace(/</g,"&lt;")}</pre></body></html>`;
+      downloadText(`${r.title.replace(/[^A-Za-z0-9_-]+/g, "_")}.html`, html, "text/html");
+    }
+
+    function clearAllReports() {
+      state.reports = [];
+      localStorage.setItem("shishui_reports", "[]");
+      renderReports();
+      updateStatus();
+    }
+
+    function renderReports() {
+      const el = document.getElementById("reportsList");
+      if (!state.reports.length) {
+        el.innerHTML = `<div class="card"><p style="color:var(--muted);margin:0">No reports yet. Click "Generate New Report" above or ask Shishui in chat.</p></div>`;
+        return;
+      }
+      el.innerHTML = state.reports.map(r => `
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <div><strong>${r.title}</strong> <span style="color:var(--muted);font-size:12px">&bull; ${r.createdAt}</span></div>
+            <div class="row">
+              <button class="btn btn-sec" style="padding:4px 10px" onclick="downloadReportMd('${r.id}')">Download .md</button>
+              <button class="btn btn-sec" style="padding:4px 10px" onclick="downloadReportHtml('${r.id}')">Download .html</button>
+            </div>
+          </div>
+          <pre style="white-space:pre-wrap;background:#070b14;border:1px solid var(--border);border-radius:8px;padding:12px;margin:10px 0 0;font-size:12.5px;color:#cbd5e1">${r.body.replace(/</g, "&lt;")}</pre>
+        </div>`).join("");
+    }
+
+    function saveSettings() {
+      state.apiKey = document.getElementById("apiKeyInput").value.trim();
+      state.model = document.getElementById("modelSelect").value;
+      localStorage.setItem("shishui_openai_key", state.apiKey);
+      localStorage.setItem("shishui_openai_model", state.model);
+      updateStatus();
+      toast(state.apiKey ? `Connected to OpenAI (${state.model})` : "Using built-in live browser analyst");
+    }
+
+    function forgetKey() {
+      state.apiKey = "";
+      localStorage.removeItem("shishui_openai_key");
+      document.getElementById("apiKeyInput").value = "";
+      updateStatus();
+      toast("API key removed from browser.");
+    }
+
+    // Boot
+    renderDatasets();
+    refreshSelectors();
+    updateStatus();
+    clearChat();
+    setInterval(() => {
+      const now = Date.now();
+      for (const job of state.jobs) {
+        const last = job._lastTs || 0;
+        if (now - last >= job.intervalMin * 60000) {
+          job._lastTs = now;
+          runJobNow(job.id);
+        }
+      }
+    }, 30000);
   </script>
 </body>
 </html>
