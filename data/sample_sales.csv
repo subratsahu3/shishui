@@ -1,0 +1,13 @@
+date,region,product,units,unit_price,revenue,cost,profit
+2026-01-05,North,Pro Plan,12,120,1440,600,840
+2026-01-08,South,Starter Plan,30,40,1200,450,750
+2026-01-12,East,Enterprise,4,500,2000,900,1100
+2026-01-18,West,Pro Plan,15,120,1800,750,1050
+2026-02-03,North,Enterprise,6,500,3000,1350,1650
+2026-02-09,South,Pro Plan,18,120,2160,900,1260
+2026-02-14,East,Starter Plan,42,40,1680,630,1050
+2026-02-22,West,Enterprise,5,500,2500,1125,1375
+2026-03-02,North,Starter Plan,35,40,1400,525,875
+2026-03-11,South,Enterprise,7,500,3500,1575,1925
+2026-03-16,East,Pro Plan,22,120,2640,1100,1540
+2026-03-25,West,Starter Plan,28,40,1120,420,700

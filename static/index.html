@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Shishui — Autonomous AI Data Analyst</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --cyan: #22d3ee;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      background: var(--bg); color: var(--text); display: flex; min-height: 100vh;
+    }
+    aside {
+      width: 240px; background: var(--panel); border-right: 1px solid var(--border);
+      padding: 20px 14px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .brand { font-size: 20px; font-weight: 700; color: #fff; padding: 6px 10px; display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+    .sub { font-size: 11px; color: var(--muted); padding: 0 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+    nav button {
+      width: 100%; text-align: left; background: transparent; border: none; color: var(--muted);
+      padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; transition: 0.15s;
+    }
+    nav button:hover, nav button.active { background: var(--card); color: #fff; }
+    .status-box { margin-top: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 12px; color: var(--muted); }
+    main { flex: 1; padding: 24px 28px; overflow-y: auto; max-width: 1200px; }
+    h2 { margin: 0 0 6px; font-size: 22px; }
+    .lead { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    input, select, textarea {
+      width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px;
+    }
+    button.btn {
+      background: var(--accent); color: #fff; border: none; padding: 9px 16px; border-radius: 8px;
+      cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    button.btn:hover { background: var(--accent-hover); }
+    button.btn-sec { background: var(--card); border: 1px solid var(--border); }
+    button.btn-del { background: transparent; border: 1px solid var(--danger); color: var(--danger); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    #chatLog {
+      height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px;
+    }
+    .msg { padding: 12px 14px; border-radius: 10px; max-width: 85%; white-space: pre-wrap; line-height: 1.5; font-size: 14px; }
+    .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+    .msg.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--border); }
+    .row { display: flex; gap: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #1e293b; border: 1px solid var(--border); }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .chart-box { min-height: 360px; margin-top: 10px; }
+    a { color: var(--cyan); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand"><span class="dot"></span> Shishui</div>
+    <div class="sub">Autonomous AI Data Analyst</div>
+    <nav>
+      <button class="active" onclick="openTab('chat', this)">💬 Chat with Shishui</button>
+      <button onclick="openTab('data', this)">🗄️ Data Sources</button>
+      <button onclick="openTab('charts', this)">📊 Live Charts</button>
+      <button onclick="openTab('jobs', this)">⏰ Autonomous Jobs</button>
+      <button onclick="openTab('reports', this)">📄 Reports</button>
+    </nav>
+    <div class="status-box" id="statusBox">Loading status...</div>
+  </aside>
+
+  <main>
+    <!-- CHAT -->
+    <section id="tab-chat" class="tab active">
+      <h2>Shishui Assistant</h2>
+      <p class="lead">Ask Shishui to profile datasets, run analysis, build charts, save reports, or schedule recurring jobs.</p>
+      <div class="card">
+        <div id="chatLog">
+          <div class="msg bot">Hello! I'm <strong>Shishui</strong>, your autonomous data-analysis agent. Ask me to analyze any loaded dataset, connect a SQL/API/Sheet source, create a chart, or schedule an automated report.</div>
+        </div>
+        <div class="row">
+          <input id="chatInput" placeholder="e.g. Profile sample_sales and show revenue by region as a bar chart" style="margin:0" onkeydown="if(event.key==='Enter') sendChat()" />
+          <button class="btn" onclick="sendChat()">Send</button>
+          <button class="btn btn-sec" onclick="resetChat()">Clear</button>
+        </div>
+      </div>
+      <div id="chatCharts"></div>
+    </section>
+
+    <!-- DATA SOURCES -->
+    <section id="tab-data" class="tab">
+      <h2>Data Sources</h2>
+      <p class="lead">Upload local files or connect SQL databases, REST APIs, and public Google Sheets.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Upload File</h3>
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.parquet,.json" />
+          <button class="btn" onclick="uploadFile()">Upload &amp; Load</button>
+        </div>
+        <div class="card">
+          <h3>SQL Query (Read-only)</h3>
+          <input id="sqlUrl" placeholder="DB URL (blank = DEFAULT_DB_URL)" />
+          <input id="sqlName" placeholder="Dataset name" value="sql_result" />
+          <textarea id="sqlQuery" rows="2" placeholder="SELECT * FROM sales LIMIT 100"></textarea>
+          <button class="btn" onclick="runSql()">Run SQL</button>
+        </div>
+        <div class="card">
+          <h3>REST API (JSON / CSV)</h3>
+          <input id="apiUrl" placeholder="https://api.example.com/data" />
+          <input id="apiPath" placeholder="Optional JSON path (e.g. data.items)" />
+          <input id="apiName" placeholder="Dataset name" value="api_data" />
+          <button class="btn" onclick="loadApi()">Fetch API</button>
+        </div>
+        <div class="card">
+          <h3>Google Sheet (Public)</h3>
+          <input id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." />
+          <input id="sheetName" placeholder="Dataset name" value="google_sheet" />
+          <button class="btn" onclick="loadSheet()">Load Sheet</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Loaded Datasets</h3>
+        <div id="datasetsTable">Loading...</div>
+      </div>
+      <div class="card" id="profileCard" style="display:none">
+        <h3>Dataset Profile</h3>
+        <pre id="profileJson" style="white-space:pre-wrap;font-size:12px;color:#cbd5e1;"></pre>
+      </div>
+    </section>
+
+    <!-- CHARTS -->
+    <section id="tab-charts" class="tab">
+      <h2>Live Charts</h2>
+      <p class="lead">Generate interactive Plotly charts and save matching PNG exports to <code>reports/</code>.</p>
+      <div class="card">
+        <div class="grid">
+          <div><select id="chartDs" onchange="populateChartCols()"></select></div>
+          <div>
+            <select id="chartType">
+              <option value="bar">Bar</option>
+              <option value="line">Line</option>
+              <option value="scatter">Scatter</option>
+              <option value="histogram">Histogram</option>
+              <option value="pie">Pie</option>
+            </select>
+          </div>
+          <div><select id="chartX"></select></div>
+          <div><select id="chartY"></select></div>
+        </div>
+        <div class="row">
+          <input id="chartTitle" placeholder="Chart title (optional)" style="margin:0" />
+          <button class="btn" onclick="buildChart()">Generate Chart</button>
+        </div>
+        <div id="chartOutput" class="chart-box"></div>
+      </div>
+    </section>
+
+    <!-- JOBS -->
+    <section id="tab-jobs" class="tab">
+      <h2>Autonomous Scheduled Jobs</h2>
+      <p class="lead">Shishui runs these prompts automatically on schedule and delivers reports via configured channels.</p>
+      <div class="card">
+        <div class="grid">
+          <input id="jobName" placeholder="Job name (e.g. Daily Revenue Brief)" />
+          <select id="jobType">
+            <option value="cron">Cron (e.g. 0 9 * * *)</option>
+            <option value="interval_minutes">Every N minutes</option>
+            <option value="interval_hours">Every N hours</option>
+          </select>
+          <input id="jobExpr" placeholder="0 9 * * *" value="0 9 * * *" />
+          <select id="jobChannel">
+            <option value="all">All configured (Email + Webhook + Local)</option>
+            <option value="local">Local archive only</option>
+            <option value="email">Email (SMTP)</option>
+            <option value="webhook">Webhook</option>
+          </select>
+        </div>
+        <textarea id="jobPrompt" rows="2" placeholder="Analyze sample_sales for anomalies and top-performing regions."></textarea>
+        <button class="btn" onclick="createJob()">Schedule Job</button>
+      </div>
+      <div class="card">
+        <h3>Active Jobs</h3>
+        <div id="jobsTable">Loading...</div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="tab-reports" class="tab">
+      <h2>Generated Reports</h2>
+      <p class="lead">Markdown &amp; HTML reports created by Shishui and autonomous scheduled jobs.</p>
+      <div class="card" id="reportsTable">Loading...</div>
+    </section>
+  </main>
+
+  <script>
+    let datasetsCache = [];
+
+    function openTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (name === 'data' || name === 'charts') loadDatasets();
+      if (name === 'jobs') loadJobs();
+      if (name === 'reports') loadReports();
+    }
+
+    async function refreshStatus() {
+      const s = await fetch('/api/status').then(r => r.json());
+      document.getElementById('statusBox').innerHTML =
+        `<div><strong>${s.agent}</strong> &bull; ${s.openai_configured ? '<span class="ok">OpenAI Ready</span>' : '<span class="warn">Offline (no key)</span>'}</div>` +
+        `<div>Datasets: ${s.datasets} | Jobs: ${s.jobs} | Reports: ${s.reports}</div>` +
+        `<div>Email: ${s.email_configured ? 'On' : 'Off'} | Webhook: ${s.webhook_configured ? 'On' : 'Off'}</div>`;
+    }
+
+    function addMsg(text, who) {
+      const log = document.getElementById('chatLog');
+      const div = document.createElement('div');
+      div.className = 'msg ' + who;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+      addMsg(msg, 'user');
+      const res = await fetch('/api/chat', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({message: msg})
+      }).then(r => r.json());
+      addMsg(res.reply || res.detail || 'No response', 'bot');
+      const holder = document.getElementById('chatCharts');
+      if (res.charts && res.charts.length) {
+        res.charts.forEach((c, idx) => {
+          const box = document.createElement('div');
+          box.className = 'card chart-box';
+          box.id = 'chat-chart-' + Date.now() + '-' + idx;
+          holder.prepend(box);
+          Plotly.newPlot(box.id, c.plotly_json.data, c.plotly_json.layout, {responsive: true});
+        });
+      }
+      refreshStatus();
+    }
+
+    async function resetChat() {
+      await fetch('/api/chat/reset', {method: 'POST'});
+      document.getElementById('chatLog').innerHTML = '<div class="msg bot">Memory cleared. What would you like Shishui to analyze next?</div>';
+      document.getElementById('chatCharts').innerHTML = '';
+    }
+
+    async function loadDatasets() {
+      datasetsCache = await fetch('/api/datasets').then(r => r.json());
+      const tbl = document.getElementById('datasetsTable');
+      if (!datasetsCache.length) {
+        tbl.innerHTML = '<p style="color:#94a3b8">No datasets loaded yet.</p>';
+      } else {
+        tbl.innerHTML = '<table><tr><th>Name</th><th>Rows</th><th>Cols</th><th>Source</th><th>Actions</th></tr>' +
+          datasetsCache.map(d => `<tr>
+            <td><strong>${d.name}</strong></td><td>${d.rows}</td><td>${d.columns}</td>
+            <td><span class="badge">${d.source}</span></td>
+            <td>
+              <button class="btn btn-sec" style="padding:4px 10px" onclick="profileDs('${d.name}')">Profile</button>
+              <button class="btn-del" onclick="deleteDs('${d.name}')">Remove</button>
+            </td></tr>`).join('') + '</table>';
+      }
+      const sel = document.getElementById('chartDs');
+      sel.innerHTML = datasetsCache.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+      populateChartCols();
+      refreshStatus();
+    }
+
+    function populateChartCols() {
+      const name = document.getElementById('chartDs').value;
+      const ds = datasetsCache.find(d => d.name === name);
+      const opts = ds ? ds.column_names.map(c => `<option value="${c}">${c}</option>`).join('') : '';
+      document.getElementById('chartX').innerHTML = opts;
+      document.getElementById('chartY').innerHTML = '<option value="">(None / Count)</option>' + opts;
+    }
+
+    async function profileDs(name) {
+      const p = await fetch('/api/datasets/' + encodeURIComponent(name) + '/profile').then(r => r.json());
+      document.getElementById('profileCard').style.display = 'block';
+      document.getElementById('profileJson').textContent = JSON.stringify(p, null, 2);
+    }
+
+    async function deleteDs(name) {
+      await fetch('/api/datasets/' + encodeURIComponent(name), {method: 'DELETE'});
+      loadDatasets();
+    }
+
+    async function uploadFile() {
+      const f = document.getElementById('fileInput').files[0];
+      if (!f) return alert('Choose a file first.');
+      const fd = new FormData(); fd.append('file', f);
+      const res = await fetch('/api/upload', {method: 'POST', body: fd}).then(r => r.json());
+      if (res.detail) return alert(res.detail);
+      loadDatasets();
+    }
+
+    async function runSql() {
+      const res = await fetch('/api/sources/sql', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          db_url: document.getElementById('sqlUrl').value || null,
+          dataset_name: document.getElementById('sqlName').value,
+          query: document.getElementById('sqlQuery').value
+        })
+      }).then(r => r.json());
+      if (res.detail) return alert(res.detail);
+      loadDatasets();
+    }
+
+    async function loadApi() {
+      const res = await fetch('/api/sources/api', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          url: document.getElementById('apiUrl').value,
+          json_path: document.getElementById('apiPath').value || null,
+          dataset_name: document.getElementById('apiName').value
+        })
+      }).then(r => r.json());
+      if (res.detail) return alert(res.detail);
+      loadDatasets();
+    }
+
+    async function loadSheet() {
+      const res = await fetch('/api/sources/sheets', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          sheet_url: document.getElementById('sheetUrl').value,
+          dataset_name: document.getElementById('sheetName').value
+        })
+      }).then(r => r.json());
+      if (res.detail) return alert(res.detail);
+      loadDatasets();
+    }
+
+    async function buildChart() {
+      const res = await fetch('/api/charts', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          dataset_name: document.getElementById('chartDs').value,
+          chart_type: document.getElementById('chartType').value,
+          x: document.getElementById('chartX').value,
+          y: document.getElementById('chartY').value || null,
+          title: document.getElementById('chartTitle').value
+        })
+      }).then(r => r.json());
+      if (res.detail) return alert(res.detail);
+      Plotly.newPlot('chartOutput', res.plotly_json.data, res.plotly_json.layout, {responsive: true});
+    }
+
+    async function createJob() {
+      const res = await fetch('/api/jobs', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: document.getElementById('jobName').value,
+          schedule_type: document.getElementById('jobType').value,
+          schedule_expr: document.getElementById('jobExpr').value,
+          delivery_channel: document.getElementById('jobChannel').value,
+          prompt: document.getElementById('jobPrompt').value
+        })
+      }).then(r => r.json());
+      if (res.detail) return alert(res.detail);
+      loadJobs();
+    }
+
+    async function loadJobs() {
+      const jobs = await fetch('/api/jobs').then(r => r.json());
+      const tbl = document.getElementById('jobsTable');
+      if (!jobs.length) {
+        tbl.innerHTML = '<p style="color:#94a3b8">No scheduled jobs yet.</p>';
+      } else {
+        tbl.innerHTML = '<table><tr><th>Name</th><th>Schedule</th><th>Channel</th><th>Last Status</th><th></th></tr>' +
+          jobs.map(j => `<tr>
+            <td><strong>${j.name}</strong></td>
+            <td><span class="badge">${j.schedule_type}: ${j.schedule_expr}</span></td>
+            <td>${j.delivery_channel}</td><td>${j.last_status || '-'}</td>
+            <td><button class="btn-del" onclick="deleteJob('${j.id}')">Delete</button></td></tr>`).join('') + '</table>';
+      }
+      refreshStatus();
+    }
+
+    async function deleteJob(id) {
+      await fetch('/api/jobs/' + id, {method: 'DELETE'});
+      loadJobs();
+    }
+
+    async function loadReports() {
+      const reps = await fetch('/api/reports').then(r => r.json());
+      const tbl = document.getElementById('reportsTable');
+      if (!reps.length) {
+        tbl.innerHTML = '<p style="color:#94a3b8">No reports generated yet.</p>';
+      } else {
+        tbl.innerHTML = '<table><tr><th>Report</th><th>Created</th><th>Size</th><th>Open</th></tr>' +
+          reps.map(r => `<tr>
+            <td>${r.filename}</td><td>${r.created_at}</td><td>${r.size_bytes} B</td>
+            <td><a href="/reports/${r.filename}" target="_blank">MD</a>` +
+            (r.html_file ? ` &bull; <a href="/reports/${r.html_file}" target="_blank">HTML</a>` : '') +
+            `</td></tr>`).join('') + '</table>';
+      }
+      refreshStatus();
+    }
+
+    refreshStatus();
+    loadDatasets();
+  </script>
+</body>
+</html>
