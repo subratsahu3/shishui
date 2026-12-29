@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ast
+import builtins
 import contextlib
 import io
 import json
@@ -241,6 +243,19 @@ def execute_tool(name: str, args: dict[str, Any], chart_collector: list[dict[str
             return json.dumps(registry.profile_dataset(args["dataset_name"]), default=str)
 
         if name == "run_python_analysis":
+            code_str = args["code"]
+            _forbidden_nodes = (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.Delete, ast.Lambda, ast.ClassDef, ast.AsyncFunctionDef)
+            _forbidden_calls = {"eval", "exec", "compile", "open", "__import__", "getattr", "setattr", "delattr", "globals", "locals", "vars", "breakpoint", "input"}
+            parsed = ast.parse(code_str, mode="exec")
+            for node in ast.walk(parsed):
+                if isinstance(node, _forbidden_nodes):
+                    raise ValueError(f"Disallowed construct in analysis snippet: {type(node).__name__}")
+                if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+                    raise ValueError(f"Disallowed private/dunder attribute access: {node.attr}")
+                if isinstance(node, ast.Name) and node.id.startswith("__"):
+                    raise ValueError(f"Disallowed dunder identifier: {node.id}")
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _forbidden_calls:
+                    raise ValueError(f"Disallowed call in analysis snippet: {node.func.id}")
             dfs = registry.all()
             ds_name = args.get("dataset_name")
             df = registry.get(ds_name) if ds_name else (next(iter(dfs.values())) if dfs else pd.DataFrame())
@@ -253,8 +268,9 @@ def execute_tool(name: str, args: dict[str, Any], chart_collector: list[dict[str
                 "dfs": {k: v.copy() for k, v in dfs.items()},
                 "result": None,
             }
+            compiled = builtins.compile(parsed, "<shishui-analysis>", "exec")
             with contextlib.redirect_stdout(stdout_buf):
-                exec(args["code"], env, env)
+                builtins.exec(compiled, env, env)  # nosec B102 - AST-validated above
             out = stdout_buf.getvalue().strip()
             res = env.get("result")
             if isinstance(res, pd.DataFrame):

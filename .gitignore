@@ -11,3 +11,6 @@ reports/*.png
 reports/*.json
 !reports/.gitkeep
 .pytest_cache/
+
+# Security & cache hygiene
+security-artifacts/
